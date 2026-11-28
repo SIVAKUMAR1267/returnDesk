@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: returndesk-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-returndesk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-returndesk_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-returndesk}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - returndesk_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-returndesk} -d ${POSTGRES_DB:-returndesk}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  returndesk_pgdata:
