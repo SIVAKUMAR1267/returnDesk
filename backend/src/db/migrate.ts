@@ -12,7 +12,7 @@ export async function runMigrations(targetPool: Pool = pool): Promise<void> {
   const client = await targetPool.connect();
   try {
     await client.query(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
+      CREATE TABLE IF NOT EXISTS public.schema_migrations (
         filename TEXT PRIMARY KEY,
         applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
@@ -20,7 +20,7 @@ export async function runMigrations(targetPool: Pool = pool): Promise<void> {
 
     for (const file of sqlFiles) {
       const existing = await client.query<{ filename: string }>(
-        'SELECT filename FROM schema_migrations WHERE filename = $1',
+        'SELECT filename FROM public.schema_migrations WHERE filename = $1',
         [file]
       );
       if (existing.rowCount && existing.rowCount > 0) {
@@ -30,9 +30,10 @@ export async function runMigrations(targetPool: Pool = pool): Promise<void> {
       const sql = await fs.readFile(path.join(migrationsDir, file), 'utf8');
       await client.query('BEGIN');
       try {
+        await client.query('SET LOCAL search_path TO public');
         await client.query(sql);
         await client.query(
-          'INSERT INTO schema_migrations (filename) VALUES ($1)',
+          'INSERT INTO public.schema_migrations (filename) VALUES ($1)',
           [file]
         );
         await client.query('COMMIT');

@@ -6,9 +6,9 @@ import app from './app';
 import { env } from './config/env';
 import { pool } from './db/pool';
 
-const server = app.listen(env.port, () => {
+const server = app.listen(env.port, '0.0.0.0', () => {
   console.log(
-    `ReturnDesk API running on http://localhost:${env.port} (${env.nodeEnv})`
+    `ReturnDesk API running on http://0.0.0.0:${env.port} (${env.nodeEnv})`
   );
 });
 

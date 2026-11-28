@@ -71,14 +71,14 @@ export async function findAllRequests(
 
   // Count total matching rows
   const countResult = await query<{ count: string }>(
-    `SELECT COUNT(*)::text AS count FROM return_requests WHERE ${where}`,
+    `SELECT COUNT(*)::text AS count FROM public.return_requests WHERE ${where}`,
     params
   );
   const totalItems = Number(countResult.rows[0].count);
 
   // Fetch the page of data
   const dataResult = await query<ReturnRequestRow>(
-    `SELECT * FROM return_requests
+    `SELECT * FROM public.return_requests
      WHERE ${where}
      ORDER BY ${sortColumn} ${sortDirection}, id ASC
      LIMIT $${paramIndex++} OFFSET $${paramIndex++}`,
@@ -96,7 +96,7 @@ export async function findRequestById(
   id: string
 ): Promise<ReturnRequestRow | null> {
   const result = await query<ReturnRequestRow>(
-    'SELECT * FROM return_requests WHERE id = $1 AND removed_at IS NULL',
+    'SELECT * FROM public.return_requests WHERE id = $1 AND removed_at IS NULL',
     [id]
   );
   return result.rows[0] ?? null;
@@ -116,7 +116,7 @@ export async function findLiveRequestByOrderItem(
   excludeId?: string
 ): Promise<ReturnRequestRow | null> {
   let sql = `
-    SELECT * FROM return_requests
+    SELECT * FROM public.return_requests
     WHERE LOWER(TRIM(order_number)) = LOWER(TRIM($1))
       AND LOWER(TRIM(item_name)) = LOWER(TRIM($2))
       AND removed_at IS NULL
@@ -143,7 +143,7 @@ export async function insertRequest(
   input: CreateRequestInput
 ): Promise<ReturnRequestRow> {
   const result = await query<ReturnRequestRow>(
-    `INSERT INTO return_requests (
+    `INSERT INTO public.return_requests (
        customer_name, customer_email, customer_phone,
        order_number, item_name, quantity, reason
      )
@@ -201,7 +201,7 @@ export async function updateRequest(
   params.push(id);
 
   const result = await query<ReturnRequestRow>(
-    `UPDATE return_requests
+    `UPDATE public.return_requests
      SET ${setClauses.join(', ')}
      WHERE id = $${paramIndex} AND removed_at IS NULL
      RETURNING *`,
@@ -243,7 +243,7 @@ export async function transitionRequest(
   params.push(id);
 
   const result = await query<ReturnRequestRow>(
-    `UPDATE return_requests
+    `UPDATE public.return_requests
      SET ${setClauses.join(', ')}
      WHERE id = $${paramIndex} AND removed_at IS NULL
      RETURNING *`,
@@ -259,7 +259,7 @@ export async function softRemoveRequest(
   id: string
 ): Promise<ReturnRequestRow | null> {
   const result = await query<ReturnRequestRow>(
-    `UPDATE return_requests
+    `UPDATE public.return_requests
      SET removed_at = NOW(), updated_at = NOW()
      WHERE id = $1 AND removed_at IS NULL
      RETURNING *`,
@@ -279,7 +279,7 @@ export async function findNotesByRequestId(
   requestId: string
 ): Promise<NoteRow[]> {
   const result = await query<NoteRow>(
-    `SELECT * FROM request_notes
+    `SELECT * FROM public.request_notes
      WHERE request_id = $1
      ORDER BY created_at ASC, id ASC`,
     [requestId]
@@ -296,7 +296,7 @@ export async function insertNote(
   body: string
 ): Promise<NoteRow> {
   const result = await query<NoteRow>(
-    `INSERT INTO request_notes (request_id, author_name, body)
+    `INSERT INTO public.request_notes (request_id, author_name, body)
      VALUES ($1, $2, $3)
      RETURNING *`,
     [requestId, authorName, body]
@@ -313,7 +313,7 @@ export async function getDashboardCounts(): Promise<
 > {
   const result = await query<{ status: ReturnStatus; count: string }>(
     `SELECT status, COUNT(*)::text AS count
-     FROM return_requests
+     FROM public.return_requests
      WHERE removed_at IS NULL
      GROUP BY status`
   );
@@ -338,7 +338,7 @@ export async function getDashboardCounts(): Promise<
 export async function getReasonCounts(): Promise<Record<string, number>> {
   const result = await query<{ reason: string; count: string }>(
     `SELECT reason, COUNT(*)::text AS count
-     FROM return_requests
+     FROM public.return_requests
      WHERE removed_at IS NULL
      GROUP BY reason`
   );
@@ -354,7 +354,7 @@ export async function getRecentRequests(
   limit: number = 5
 ): Promise<ReturnRequestRow[]> {
   const result = await query<ReturnRequestRow>(
-    `SELECT * FROM return_requests
+    `SELECT * FROM public.return_requests
      WHERE removed_at IS NULL
      ORDER BY created_at DESC
      LIMIT $1`,

@@ -552,7 +552,7 @@ export async function seedDatabase(options: { reset?: boolean } = {}): Promise<v
   const client = await pool.connect();
   try {
     const countRes = await client.query<{ count: string }>(
-      'SELECT COUNT(*)::text AS count FROM return_requests'
+      'SELECT COUNT(*)::text AS count FROM public.return_requests'
     );
     const existingCount = Number(countRes.rows[0].count);
 
@@ -566,8 +566,8 @@ export async function seedDatabase(options: { reset?: boolean } = {}): Promise<v
     await client.query('BEGIN');
     try {
       if (options.reset && existingCount > 0) {
-        await client.query('TRUNCATE TABLE request_notes, return_requests RESTART IDENTITY');
-        await client.query('ALTER SEQUENCE return_request_ref_seq RESTART WITH 1001');
+        await client.query('TRUNCATE TABLE public.request_notes, public.return_requests RESTART IDENTITY');
+        await client.query('ALTER SEQUENCE public.return_request_ref_seq RESTART WITH 1001');
       }
 
       for (const item of SEED_REQUESTS) {
@@ -584,7 +584,7 @@ export async function seedDatabase(options: { reset?: boolean } = {}): Promise<v
 
         const inserted = await client.query<{ id: string }>(
           `
-          INSERT INTO return_requests (
+          INSERT INTO public.return_requests (
             customer_name,
             customer_email,
             customer_phone,
@@ -629,7 +629,7 @@ export async function seedDatabase(options: { reset?: boolean } = {}): Promise<v
             );
             await client.query(
               `
-              INSERT INTO request_notes (request_id, author_name, body, created_at)
+              INSERT INTO public.request_notes (request_id, author_name, body, created_at)
               VALUES ($1, $2, $3, $4)
               `,
               [requestId, note.authorName, note.body, noteCreatedAt]
