@@ -86,8 +86,11 @@
 
 ---
 
-## Phase 8 — Submission ✅ (Local Commits Complete; Remote Push Not Configured)
+## Phase 8 — Submission ✅ (Neon Configured & Migrated; GitHub Push Pending Auth)
 
-- [x] `README.md` with local setup, test commands, API reference, and deployment instructions
+- [x] `README.md` with separate local Docker & production Neon/Render/Vercel instructions
 - [x] `INTERVIEW_PREP.md` with architecture explanation, SQL concepts, and Q&A
-- [x] Incremental Git commits on `master` (no remote configured yet — pending GitHub remote URL to push)
+- [x] Neon PostgreSQL configured (`env.ts`, `pool.ts` SSL handling, `migrate.ts` `DIRECT_DATABASE_URL` support, `seed.ts` production `--reset` guard, `migrate:prod` & `seed:prod` scripts)
+- [x] Neon schema migrated (`001_initial_schema.sql`) and verified with `NODE_ENV=production` + pooled URL
+- [x] Local Docker PostgreSQL verified intact with existing data & `15/15` integration tests passing
+- [ ] GitHub remote push (pending credential/PAT auth for `origin`)

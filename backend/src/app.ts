@@ -8,6 +8,7 @@ import cors from 'cors';
 import { env } from './config/env';
 import routes from './routes';
 import { AppError } from './domain/errors';
+import { query } from './db/pool';
 
 const app = express();
 
@@ -16,8 +17,23 @@ app.use(cors({ origin: env.corsOrigin }));
 app.use(express.json());
 
 // --- Health check ---
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+app.get('/api/health', async (_req, res) => {
+  try {
+    await query('SELECT 1');
+    res.json({
+      status: 'ok',
+      database: 'connected',
+      environment: env.nodeEnv,
+      timestamp: new Date().toISOString(),
+    });
+  } catch {
+    res.status(503).json({
+      status: 'error',
+      database: 'disconnected',
+      environment: env.nodeEnv,
+      timestamp: new Date().toISOString(),
+    });
+  }
 });
 
 // --- API routes ---

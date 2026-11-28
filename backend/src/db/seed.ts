@@ -543,6 +543,10 @@ const SEED_REQUESTS: SeedRequest[] = [
 ];
 
 export async function seedDatabase(options: { reset?: boolean } = {}): Promise<void> {
+  if (options.reset && process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing to run destructive --reset seed in production.');
+  }
+
   await runMigrations();
 
   const client = await pool.connect();
@@ -652,7 +656,8 @@ if (require.main === module) {
       await pool.end();
     })
     .catch(async (err) => {
-      console.error('Seed failed:', err);
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('Seed failed:', message);
       await pool.end();
       process.exit(1);
     });

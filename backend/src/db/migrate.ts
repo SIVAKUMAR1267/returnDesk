@@ -1,7 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Pool } from 'pg';
-import { pool } from './pool';
+import { env } from '../config/env';
+import { createPool, pool } from './pool';
 
 export async function runMigrations(targetPool: Pool = pool): Promise<void> {
   const migrationsDir = path.resolve(__dirname, '../../migrations');
@@ -46,15 +47,25 @@ export async function runMigrations(targetPool: Pool = pool): Promise<void> {
   }
 }
 
+async function main(): Promise<void> {
+  const useDirectPool = env.directDatabaseUrl !== env.databaseUrl;
+  const migrationPool = useDirectPool ? createPool(env.directDatabaseUrl) : pool;
+
+  try {
+    await runMigrations(migrationPool);
+    console.log('Migrations complete.');
+  } finally {
+    await migrationPool.end();
+    if (useDirectPool) {
+      await pool.end();
+    }
+  }
+}
+
 if (require.main === module) {
-  runMigrations()
-    .then(async () => {
-      await pool.end();
-      console.log('Migrations complete.');
-    })
-    .catch(async (err) => {
-      console.error('Migration failed:', err);
-      await pool.end();
-      process.exit(1);
-    });
+  main().catch((err) => {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    console.error('Migration failed:', message);
+    process.exit(1);
+  });
 }

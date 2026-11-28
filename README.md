@@ -186,29 +186,67 @@ All error responses follow a consistent JSON shape:
 
 ---
 
-## Deployment Guide
+## Deployment Guide (Neon + Render + Vercel)
 
-### Database (Managed PostgreSQL)
-- Provision a PostgreSQL 15/16 instance (Neon, Supabase, Render PostgreSQL, or AWS RDS).
-- Run migrations once against production `DATABASE_URL`:
-  ```bash
-  cd backend && npm run migrate
-  ```
-- Optionally seed demo data if desired (`npm run seed`).
+ReturnDesk separates **local development** (Docker PostgreSQL via `backend/.env`) from **production** (`NODE_ENV=production` reads platform environment variables only and never loads `backend/.env`).
 
-### Backend API (Render / Railway / Fly.io)
-- Root directory: `backend`
-- Build command: `npm install && npm run build`
-- Start command: `npm start`
-- Environment variables:
-  - `PORT` (provided by platform or `4000`)
-  - `DATABASE_URL` (production PostgreSQL connection string)
-  - `CORS_ORIGIN` (exact deployed frontend origin, e.g. `https://returndesk.vercel.app`)
-  - `NODE_ENV=production`
+### Database SSL & Pooling Behavior
+- **Local (`localhost`, `127.0.0.1`, `::1`)**: SSL is disabled automatically for Docker PostgreSQL.
+- **Production (Neon / remote hosts)**: Verified TLS (`ssl: { rejectUnauthorized: true }`, `sslmode=verify-full`) is enabled automatically by [`buildPoolConfig`](backend/src/db/pool.ts).
+- **Direct vs. Pooled Connections**:
+  - Set `DATABASE_URL` to Neon's **pooled** URL (`-pooler`) for the Render runtime API.
+  - Set `DIRECT_DATABASE_URL` to Neon's **direct** (non-pooled) URL when running DDL migrations (`npm run migrate` / `npm run migrate:prod`). If `DIRECT_DATABASE_URL` is omitted, migrations fall back to `DATABASE_URL`.
+- **No Auto-Seeding in Production**: Server startup never runs migrations or seeds automatically, and `--reset` seeding is blocked when `NODE_ENV=production`.
 
-### Frontend (Vercel / Render)
-- Root directory: `frontend`
-- Build command: `npm run build`
-- Start command: `npm start`
-- Environment variables:
-  - `NEXT_PUBLIC_API_BASE_URL` (deployed backend URL, e.g. `https://returndesk-api.onrender.com`)
+### 1. Prepare Neon PostgreSQL (Run Migrations & Optional Seed)
+
+Build the backend first, then run migrations once using your Neon direct & pooled connection strings (set in your terminal session, never committed):
+
+**PowerShell:**
+```powershell
+cd backend
+npm install --include=dev
+npm run build
+$env:NODE_ENV="production"
+$env:DATABASE_URL="<YOUR_NEON_POOLED_URL>"
+$env:DIRECT_DATABASE_URL="<YOUR_NEON_DIRECT_URL>"
+npm run migrate:prod
+```
+
+**Bash:**
+```bash
+cd backend
+npm install --include=dev
+npm run build
+NODE_ENV=production \
+  DATABASE_URL="<YOUR_NEON_POOLED_URL>" \
+  DIRECT_DATABASE_URL="<YOUR_NEON_DIRECT_URL>" \
+  npm run migrate:prod
+```
+
+**Optional — Seed initial demo records into an empty Neon database** (safe: skips automatically if `return_requests` already has data; `--reset` is blocked in production):
+```bash
+NODE_ENV=production DATABASE_URL="<YOUR_NEON_POOLED_URL>" npm run seed:prod
+```
+
+### 2. Backend API on Render (Web Service)
+- **Root Directory**: `backend`
+- **Build Command**: `npm install --include=dev && npm run build` *(required so `typescript` compiles `src/` even when `NODE_ENV=production` is set)*
+- **Start Command**: `npm start`
+- **Health Check Path**: `/api/health`
+- **Environment Variables**:
+  - `NODE_ENV` = `production`
+  - `PORT` = `4000` *(or leave Render's injected `PORT`)*
+  - `DATABASE_URL` = `<YOUR_NEON_POOLED_URL>`
+  - `DIRECT_DATABASE_URL` = `<YOUR_NEON_DIRECT_URL>` *(optional at runtime; useful if running `npm run migrate:prod` in a Render Pre-Deploy Command)*
+  - `CORS_ORIGIN` = `https://<your-frontend-domain>.vercel.app` *(supports comma-separated origins)*
+
+*(Optional Pre-Deploy Command on Render: `npm run migrate:prod`)*
+
+### 3. Frontend on Vercel
+- **Root Directory**: `frontend`
+- **Framework Preset**: Next.js
+- **Build Command**: `npm run build`
+- **Environment Variables**:
+  - `NEXT_PUBLIC_API_BASE_URL` = `https://<your-backend-service>.onrender.com`
+
